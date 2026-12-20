@@ -1,10 +1,13 @@
 'use server';
 import {z} from 'zod';
+import postgres from 'postgres';
+
+const sql = postgres(process.env.DATABASE_URL!, {ssl: 'require'});
 
 const FormSchema = z.object({
     id: z.string(),
     customerId: z.string(),
-    amount: z.coerce.number(),
+    amount: z.coerce.number().positive(),
     status: z.enum(['pending', 'paid']),
     date: z.string(),
 })
@@ -17,4 +20,13 @@ export async function createInvoice(formData: FormData) {
         amount: formData.get('amount'),
         status: formData.get('status'),
     });
+
+    const amountInCents = amount * 100;
+    const date = new Date().toISOString().split('T')[0]; // Get the date in YYYY-MM-DD format
+
+    await sql `
+        INSERT INTO invoices (customer_id, amount, status, date)
+        VALUES (${customerId}, ${amountInCents}, ${status}, ${date})
+    `;
+
 }
